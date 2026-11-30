@@ -495,7 +495,7 @@ function FotoActividad({ act, onLightbox, likeState }) {
   return (
     <div style={{ position:'relative', cursor:'pointer' }} onClick={handleTap}>
       <img src={act.foto_url} alt={act.deporte_nombre}
-        style={{ width:'100%', aspectRatio:'4/3', objectFit:'cover', display:'block' }} />
+        style={{ width:'100%', aspectRatio:'4/5', objectFit:'cover', display:'block' }} />
       {heartBurst && (
         <div style={{ position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center', pointerEvents:'none' }}>
           <svg width="90" height="90" viewBox="0 0 24 24" fill="#fff" stroke="#fff" strokeWidth="1"
