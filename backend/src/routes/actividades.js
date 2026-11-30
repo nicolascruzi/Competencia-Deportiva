@@ -253,19 +253,23 @@ router.post('/', async (req, res) => {
   }
 });
 
+// Solo avisa a quienes de verdad comparten una competencia en_curso con el actor en este momento —
+// nunca a todo el grupo, aunque el grupo no tenga ninguna competencia activa (p.ej. terminó la
+// anterior y todavía no se creó la siguiente). Se apoya en actividad_competencias, que ya quedó
+// poblada por vincularCompetencias() antes de llegar acá: esa tabla es justamente "a qué
+// competencias en_curso cuenta esta actividad", así que sus participantes son exactamente los
+// compañeros reales de competencia para ESTA actividad puntual.
 async function notifyCompaneros(actorId, actividad, actorNombre) {
-  // Buscar todos los compañeros en grupos donde el actor participa
   const { rows: companeros } = await pool.query(
-    `SELECT DISTINCT gp2.user_id
-     FROM grupo_participantes gp1
-     JOIN grupo_participantes gp2 ON gp2.grupo_id = gp1.grupo_id
-     WHERE gp1.user_id = $1 AND gp2.user_id != $1`,
-    [actorId]
+    `SELECT DISTINCT gp.user_id
+     FROM actividad_competencias ac
+     JOIN competencias c ON c.id = ac.competencia_id AND c.estado = 'en_curso'
+     JOIN grupo_participantes gp ON gp.grupo_id = c.grupo_id
+     WHERE ac.actividad_id = $1 AND gp.user_id != $2`,
+    [actividad.id, actorId]
   );
-  // Sin puntos en el texto: este push se manda a TODOS los compañeros de cualquier grupo
-  // compartido, sin acotarse a una competencia — y el ponderador (por ende los puntos) puede
-  // diferir entre competencias cuando el actor participa en varias a la vez. Los minutos sí son
-  // un dato objetivo que no depende de qué competencia se esté mirando.
+  if (!companeros.length) return;
+
   const payload = {
     title: `🏅 ${actorNombre} subió una actividad`,
     body:  `${actividad.deporte_nombre} · ${Math.round(actividad.minutos)} min`,
