@@ -27,7 +27,7 @@ function PonderadorRow({ deporte, icono, value, onChange }) {
   );
 }
 
-export default function NuevaCompetenciaSheet({ grupoId, onClose, onCreated }) {
+export default function NuevaCompetenciaSheet({ grupoId, basedOnCompetenciaId, onClose, onCreated }) {
   const { withLoading } = useLoading();
   const [nombre, setNombre]     = useState('');
   const [deportes, setDeportes] = useState([]);
@@ -47,11 +47,12 @@ export default function NuevaCompetenciaSheet({ grupoId, onClose, onCreated }) {
     startY.current = null;
   }
 
-  // Precarga: ponderadores y bonus por compañeros de la ÚLTIMA competencia de este grupo (si hay
-  // alguna), en vez de los defaults genéricos del catálogo — así no hay que reconfigurar todo de
-  // nuevo cada vez que se crea la siguiente competencia del mismo grupo.
+  // Precarga: ponderadores y bonus por compañeros, en vez de los defaults genéricos del catálogo —
+  // así no hay que reconfigurar todo de nuevo cada vez que se crea la siguiente competencia del
+  // mismo grupo. Si se pasó basedOnCompetenciaId (p.ej. se abrió desde el panel de una competencia
+  // finalizada específica), precarga de ESA competencia puntual; si no, de la más reciente del grupo.
   useEffect(() => {
-    Promise.all([getDeportes(), getUltimaConfigGrupo(grupoId).catch(() => null)]).then(([deps, ultima]) => {
+    Promise.all([getDeportes(), getUltimaConfigGrupo(grupoId, basedOnCompetenciaId).catch(() => null)]).then(([deps, ultima]) => {
       setDeportes(deps);
       const pondUltima = {};
       (ultima?.ponderadores || []).forEach(p => { pondUltima[p.deporte_nombre] = p.ponderador; });
@@ -69,7 +70,7 @@ export default function NuevaCompetenciaSheet({ grupoId, onClose, onCreated }) {
         setBonus3mas(String(ultima.bonus_3mas_companeros_pts ?? 0));
       }
     }).catch(() => {});
-  }, [grupoId]);
+  }, [grupoId, basedOnCompetenciaId]);
 
   async function handleSubmit(e) {
     e.preventDefault();

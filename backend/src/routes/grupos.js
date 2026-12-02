@@ -479,19 +479,29 @@ router.get('/:id/competencias/ranking-total', authMiddleware, async (req, res) =
   }
 });
 
-// GET /grupos/:id/competencias/ultima-config — ponderadores y bonus por compañeros de la
-// competencia MÁS RECIENTE del grupo (sin importar su estado), para precargar el formulario de
-// "Nueva competencia" con la última configuración en vez de los defaults genéricos del catálogo.
+// GET /grupos/:id/competencias/ultima-config — ponderadores y bonus por compañeros para precargar
+// el formulario de "Nueva competencia" en vez de los defaults genéricos del catálogo. Por defecto
+// toma la competencia MÁS RECIENTE del grupo (sin importar su estado); si se manda
+// ?competenciaId=X, usa esa competencia puntual en vez de "la más reciente" — para cuando se crea
+// la siguiente competencia desde el panel de UNA competencia finalizada específica (que puede no
+// ser la más reciente si el grupo tiene varias finalizadas y el admin está viendo una vieja).
 router.get('/:id/competencias/ultima-config', authMiddleware, async (req, res) => {
   const { id } = req.params;
+  const { competenciaId } = req.query;
   try {
     if (!(await esAdminDeGrupo(id, req.user.id))) return res.status(403).json({ error: 'Solo un admin puede ver esto' });
 
-    const { rows: [ultima] } = await pool.query(
-      `SELECT id, bonus_1_companero_pts, bonus_2_companeros_pts, bonus_3mas_companeros_pts
-       FROM competencias WHERE grupo_id=$1 ORDER BY created_at DESC LIMIT 1`,
-      [id]
-    );
+    const { rows: [ultima] } = competenciaId
+      ? await pool.query(
+          `SELECT id, bonus_1_companero_pts, bonus_2_companeros_pts, bonus_3mas_companeros_pts
+           FROM competencias WHERE grupo_id=$1 AND id=$2`,
+          [id, competenciaId]
+        )
+      : await pool.query(
+          `SELECT id, bonus_1_companero_pts, bonus_2_companeros_pts, bonus_3mas_companeros_pts
+           FROM competencias WHERE grupo_id=$1 ORDER BY created_at DESC LIMIT 1`,
+          [id]
+        );
     if (!ultima) return res.json(null);
 
     const { rows: ponderadores } = await pool.query(

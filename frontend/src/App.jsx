@@ -18,6 +18,7 @@ import ActivityModal from './components/ActivityModal';
 import ActivityToast from './components/ActivityToast';
 import CrearCompetenciaModal from './components/CrearCompetenciaModal';
 import HistorialCompetenciasSheet from './components/HistorialCompetenciasSheet';
+import NuevaCompetenciaSheet from './components/NuevaCompetenciaSheet';
 import GrupoDetalle from './pages/GrupoDetalle';
 import OnboardingModal from './components/OnboardingModal';
 import PullToRefreshIndicator from './components/PullToRefreshIndicator';
@@ -114,6 +115,7 @@ function AppShell() {
   const { withLoading } = useLoading();
   const [actModalOpen, setActModalOpen]       = useState(false);
   const [crearOpen, setCrearOpen]             = useState(false);
+  const [nuevaCompetenciaBasedOn, setNuevaCompetenciaBasedOn] = useState(null); // id de competencia finalizada, o null
   const [refreshKey, setRefreshKey]           = useState(0);
   const [grupoActivo, setGrupoActivo] = useState(null);
   const [competenciaSeleccionadaId, setCompetenciaSeleccionadaId] = useState(() => {
@@ -336,7 +338,7 @@ function AppShell() {
           onNavMonth={setNavMonth}
           otrasCompetenciasEnCurso={competenciasEnCurso.filter(c => c.id !== competenciaActiva.id)}
           onSelectOtraCompetencia={selectCompetencia}
-          onCrearCompetencia={() => setCrearOpen(true)}
+          onCrearCompetencia={() => setNuevaCompetenciaBasedOn(competenciaActiva.id)}
         />
       : <SinCompetencia onOpen={() => setForceOpenSelector(n => n + 1)} />,
     calendario:  <SemanaPanel  key={(competenciaActiva?.id ?? 'noc') + '_' + refreshKey} competencia={competenciaActiva} onOpenSelector={() => setForceOpenSelector(n => n + 1)} />,
@@ -475,6 +477,22 @@ function AppShell() {
           } catch { /* si falla, el usuario puede seleccionarlo de nuevo desde el selector */ }
         }}
       />
+
+      {nuevaCompetenciaBasedOn != null && grupoActivo && (
+        <NuevaCompetenciaSheet
+          grupoId={grupoActivo.id}
+          basedOnCompetenciaId={nuevaCompetenciaBasedOn}
+          onClose={() => setNuevaCompetenciaBasedOn(null)}
+          onCreated={async (competencia) => {
+            setNuevaCompetenciaBasedOn(null);
+            try {
+              const detalle = await withLoading(() => getGrupo(grupoActivo.id));
+              setGrupoActivo(detalle);
+              selectCompetencia(competencia.id);
+            } catch { /* si falla, el usuario puede seleccionarla de nuevo desde el selector */ }
+          }}
+        />
+      )}
 
       {historialGrupo && (
         <HistorialCompetenciasSheet
