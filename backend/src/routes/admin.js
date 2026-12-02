@@ -224,9 +224,11 @@ router.get('/grupos/:id/competencias', async (req, res) => {
 });
 
 // GET /admin/competencias/:id/ranking-semanal — para cada semana configurada de la competencia
-// (competencia_semanas), quién hizo más minutos esa semana. Solo cuenta actividades vinculadas a
-// esta competencia (actividad_competencias), igual criterio que el resto de las vistas de
-// competencia — no todo lo que el usuario registró en esos días, solo lo que cuenta para ella.
+// (competencia_semanas), quién hizo más minutos esa semana. Cuenta cualquier actividad de un
+// participante del grupo de la competencia cuya fecha caiga en esa semana — igual criterio que
+// getPuntosPorPersona (backend/src/lib/competenciaScoring.js), no se limita a lo que tenga fila en
+// actividad_competencias (esa tabla puede quedar incompleta si la actividad se cargó antes de que
+// la competencia existiera).
 router.get('/competencias/:id/ranking-semanal', async (req, res) => {
   const { id } = req.params;
   try {
@@ -241,8 +243,9 @@ router.get('/competencias/:id/ranking-semanal', async (req, res) => {
       `SELECT s.id AS semana_id, u.id AS user_id, COALESCE(u.apodo, u.nombre) AS nombre_display,
               u.foto_perfil_url, SUM(a.minutos) AS minutos, COUNT(a.id)::int AS actividades
        FROM competencia_semanas s
-       JOIN actividades a ON a.fecha BETWEEN s.fecha_inicio AND s.fecha_fin
-       JOIN actividad_competencias ac ON ac.actividad_id = a.id AND ac.competencia_id = s.competencia_id
+       JOIN competencias c ON c.id = s.competencia_id
+       JOIN grupo_participantes gp ON gp.grupo_id = c.grupo_id
+       JOIN actividades a ON a.user_id = gp.user_id AND a.fecha BETWEEN s.fecha_inicio AND s.fecha_fin
        JOIN users u ON u.id = a.user_id
        WHERE s.competencia_id = $1
        GROUP BY s.id, u.id, nombre_display, u.foto_perfil_url`,
@@ -268,8 +271,9 @@ router.get('/competencias/:id/ranking-semanal', async (req, res) => {
               s.id AS semana_id, u.id AS user_id, COALESCE(u.apodo, u.nombre) AS nombre_display,
               u.foto_perfil_url, a.minutos, a.deporte_nombre, TO_CHAR(a.fecha, 'YYYY-MM-DD') AS fecha
        FROM competencia_semanas s
-       JOIN actividades a ON a.fecha BETWEEN s.fecha_inicio AND s.fecha_fin
-       JOIN actividad_competencias ac ON ac.actividad_id = a.id AND ac.competencia_id = s.competencia_id
+       JOIN competencias c ON c.id = s.competencia_id
+       JOIN grupo_participantes gp ON gp.grupo_id = c.grupo_id
+       JOIN actividades a ON a.user_id = gp.user_id AND a.fecha BETWEEN s.fecha_inicio AND s.fecha_fin
        JOIN users u ON u.id = a.user_id
        WHERE s.competencia_id = $1
        ORDER BY s.id, u.id, a.minutos DESC`,

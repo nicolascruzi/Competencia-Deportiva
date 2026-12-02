@@ -5,9 +5,12 @@ const pool = require('../db/pool');
 //   deporte_semana_ponderador_extra es un delta aditivo ("+0.2" = 20% extra), no un multiplicador
 //   total — por eso se suma 1 antes de multiplicar, igual que lo muestra el formulario de registrar
 //   actividad ("1.10 +0.30").
-//   Solo considera actividades vinculadas a la competencia vía actividad_competencias (una actividad puede
-//   estar vinculada a varias competencias en curso a la vez — cambio de comportamiento respecto al ranking
-//   histórico, que sumaba todas las actividades del usuario sin filtrar).
+//   Cuenta cualquier actividad del usuario cuya fecha caiga en el rango de la competencia (si tiene
+//   fechas definidas) — no depende de que exista una fila en actividad_competencias. Esa tabla se usa
+//   solo como un índice auxiliar (vincularCompetencias la puebla al crear la actividad), pero
+//   quedarse solo con eso dejaba fuera actividades cargadas ANTES de que la competencia existiera, o
+//   antes de que el usuario se uniera al grupo — el criterio real es "la fecha cae en el rango", así
+//   que se evalúa directo acá en vez de confiar en ese vínculo pre-calculado.
 // - bonus_companeros: por cada actividad, suma el monto del tramo de la competencia que corresponda a
 //   actividades.cantidad_companeros (1, 2, o 3+), independientes entre sí (no hay fórmula, son 3 valores libres).
 // - challenge_pts: puntos fijos por cada challenge semanal completado (no filtra por mes: un challenge
@@ -24,7 +27,12 @@ function buildScoringCtes(mesFilter = '') {
     FROM competencia_semanas WHERE competencia_id = $1
   ),
   comp_rango AS (
-    SELECT fecha_inicio, fecha_fin FROM competencias WHERE id = $1
+    SELECT grupo_id, fecha_inicio, fecha_fin FROM competencias WHERE id = $1
+  ),
+  participantes_rango AS (
+    SELECT gp.user_id
+    FROM grupo_participantes gp
+    JOIN comp_rango cr ON cr.grupo_id = gp.grupo_id
   ),
   acts_calc AS (
     SELECT
@@ -41,7 +49,7 @@ function buildScoringCtes(mesFilter = '') {
       a.minutos AS minutos,
       a.id AS actividad_id
     FROM actividades a
-    WHERE EXISTS (SELECT 1 FROM actividad_competencias ac2 WHERE ac2.actividad_id = a.id AND ac2.competencia_id = $1)
+    WHERE EXISTS (SELECT 1 FROM participantes_rango pr WHERE pr.user_id = a.user_id)
       AND EXISTS (
         SELECT 1 FROM comp_rango cr
         WHERE (cr.fecha_inicio IS NULL OR cr.fecha_fin IS NULL OR a.fecha BETWEEN cr.fecha_inicio AND cr.fecha_fin)
@@ -57,7 +65,7 @@ function buildScoringCtes(mesFilter = '') {
       END) AS pts_bonus
     FROM actividades a
     JOIN competencias c ON c.id = $1
-    WHERE EXISTS (SELECT 1 FROM actividad_competencias ac2 WHERE ac2.actividad_id = a.id AND ac2.competencia_id = $1)
+    WHERE EXISTS (SELECT 1 FROM participantes_rango pr WHERE pr.user_id = a.user_id)
       AND (c.fecha_inicio IS NULL OR c.fecha_fin IS NULL OR a.fecha BETWEEN c.fecha_inicio AND c.fecha_fin) ${mesFilter}
     GROUP BY a.user_id
   ),

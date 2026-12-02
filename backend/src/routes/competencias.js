@@ -910,7 +910,9 @@ router.get('/:id/companeros', authMiddleware, async (req, res) => {
               COUNT(*) FILTER (WHERE a.cantidad_companeros > 0)::int AS actividades_con_companeros
        FROM actividades a
        JOIN users u ON u.id = a.user_id
-       WHERE EXISTS (SELECT 1 FROM actividad_competencias ac WHERE ac.actividad_id = a.id AND ac.competencia_id = $1)
+       JOIN competencias c ON c.id = $1
+       WHERE EXISTS (SELECT 1 FROM grupo_participantes gp WHERE gp.grupo_id = c.grupo_id AND gp.user_id = a.user_id)
+         AND (c.fecha_inicio IS NULL OR c.fecha_fin IS NULL OR a.fecha BETWEEN c.fecha_inicio AND c.fecha_fin)
          ${rangoFilter}
        GROUP BY u.id, nombre_display
        HAVING SUM(a.cantidad_companeros) > 0
@@ -967,7 +969,7 @@ router.get('/:id/meses', authMiddleware, async (req, res) => {
       `SELECT DISTINCT TO_CHAR(a.fecha,'YYYY-MM') AS mes
        FROM actividades a
        JOIN competencias c ON c.id = $1
-       WHERE EXISTS (SELECT 1 FROM actividad_competencias ac WHERE ac.actividad_id = a.id AND ac.competencia_id = $1)
+       WHERE EXISTS (SELECT 1 FROM grupo_participantes gp WHERE gp.grupo_id = c.grupo_id AND gp.user_id = a.user_id)
          AND (c.fecha_inicio IS NULL OR c.fecha_fin IS NULL OR a.fecha BETWEEN c.fecha_inicio AND c.fecha_fin)
        ORDER BY mes DESC`,
       [id]
@@ -1014,7 +1016,7 @@ router.get('/:id/actividades', authMiddleware, async (req, res) => {
        FROM actividades a
        JOIN users u ON u.id = a.user_id
        JOIN competencias c ON c.id = $1
-       WHERE EXISTS (SELECT 1 FROM actividad_competencias ac WHERE ac.actividad_id = a.id AND ac.competencia_id = $1)
+       WHERE EXISTS (SELECT 1 FROM grupo_participantes gp WHERE gp.grupo_id = c.grupo_id AND gp.user_id = a.user_id)
          AND (c.fecha_inicio IS NULL OR c.fecha_fin IS NULL OR a.fecha BETWEEN c.fecha_inicio AND c.fecha_fin) ${mesFilter}
        ORDER BY a.fecha ASC, a.created_at ASC`,
       params
