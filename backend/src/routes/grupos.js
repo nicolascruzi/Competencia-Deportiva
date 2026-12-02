@@ -89,6 +89,24 @@ async function creaCompetenciaEnTransaccion(client, grupoId, body) {
     }
   }
 
+  // Vincula retroactivamente las actividades que los participantes del grupo ya hubieran cargado
+  // ANTES de crear esta competencia, si su fecha cae dentro del rango recién definido — de otro modo
+  // esas actividades quedan invisibles para el ranking (que solo cuenta lo que tiene fila en
+  // actividad_competencias, ver getPuntosPorPersona), aunque objetivamente correspondan al período.
+  // Normalmente no hace nada (la competencia recién creada no tiene fecha_fin en el pasado todavía),
+  // pero cubre el caso de crear una competencia con un rango que ya incluye días pasados.
+  if (fecha_inicio && fecha_fin) {
+    await client.query(
+      `INSERT INTO actividad_competencias (actividad_id, competencia_id)
+       SELECT a.id, $1
+       FROM actividades a
+       JOIN grupo_participantes gp ON gp.user_id = a.user_id AND gp.grupo_id = $2
+       WHERE a.fecha BETWEEN $3 AND $4
+       ON CONFLICT DO NOTHING`,
+      [comp.id, grupoId, fecha_inicio, fecha_fin]
+    );
+  }
+
   return comp;
 }
 
